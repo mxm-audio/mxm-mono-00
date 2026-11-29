@@ -299,7 +299,9 @@ fn paged_view(
         text_entry: entries,
         tempo: telemetry.tempo.get(),
     };
-    mxm_ui::paging::editor::show(
+    // The room the cards leave holds a faint grid and a made-up circuit (mxm-ui's
+    // `paging::sheets`).
+    mxm_ui::paging::editor::show_with_sheets(
         ui,
         tokens,
         &items,
@@ -1047,6 +1049,54 @@ mod tests {
                 );
             },
         );
+    }
+
+    /// The grid sheets in the room the cards leave at several window sizes, light and dark — the
+    /// owner's review (2026-11-27 to 2026-11-29). Written below the build's target folder
+    /// (`CARGO_TARGET_DIR`, else the repository's), in `layout-tree/mxm-mono-00/sheets/`.
+    ///
+    /// `cargo test -p mxm-mono-00 --lib sheet_pictures -- --ignored`
+    #[test]
+    #[ignore = "renders through wgpu; run by hand"]
+    fn sheet_pictures() {
+        let target = std::env::var_os("CARGO_TARGET_DIR").map_or_else(
+            || std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target"),
+            std::path::PathBuf::from,
+        );
+        let root = target.join("layout-tree/mxm-mono-00/sheets");
+        let params = MxmMono00Params::default();
+        let telemetry = Telemetry::default();
+        let host = NoHost;
+        let setter = ParamSetter::new(&host);
+        for (width, height) in [
+            REFERENCE,
+            (1920, 1080),
+            (2560, 1440),
+            (3840, 2160),
+            (1100, 1300),
+        ] {
+            let mut view = 0usize;
+            let mut text_entry = HashMap::new();
+            let mut presets = PresetUi::at(crate::preset::Library::at(None), &params);
+            let mut nav = mxm_ui::navigation::State::default();
+            tree_checks::pictures(
+                &|_| {},
+                egui::vec2(width as f32, height as f32),
+                &root.join(format!("{width}x{height}")),
+                &mut |ui| {
+                    panel(
+                        ui,
+                        &params,
+                        &telemetry,
+                        &setter,
+                        &mut view,
+                        &mut text_entry,
+                        &mut presets,
+                        &mut nav,
+                    );
+                },
+            );
+        }
     }
 
     /// Card names come from the collection's shared vocabulary; only the numbering is new.
