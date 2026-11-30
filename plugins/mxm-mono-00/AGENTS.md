@@ -155,9 +155,6 @@ rules, the editor contract — live in the parent and are not restated here. Thi
   wide as its content; no card declares a usability minimum. `REFERENCE` and `MINIMUM` are held by
   `the_opening_size_is_the_budget_hugged` and `every_dynamic_page_fits_and_every_card_is_reachable`.
 - No card carries a caption, and every tooltip says what its control does to the sound.
-- **The room the cards leave holds a faint grid and a made-up circuit, nothing else** (mxm-ui's
-  `paging::sheets`, `show_with_sheets`; the owner, 2026-11-29: *"Remove the diagrams, keep the
-  blueprint grids"*, and *"fake electronic circuits ... As faint as the grid"*).
 - The editor asks for a frame every 50 ms while open; closed, nothing runs.
 - Route halves get their own permanent `navigation::at` ids; the coverage check reveals every route
   and opens Advanced (`REVEAL`) before it runs
