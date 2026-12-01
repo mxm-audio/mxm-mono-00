@@ -379,8 +379,8 @@ than 10 kHz"**. Two changes, both in the ladder's path only:
   the effects sit after the decimator; nothing else is oversampled. The kernel is a Kaiser-windowed
   sinc computed at construction; `a_round_trip_is_a_delay` and
   `the_decimator_removes_what_is_above_the_base_nyquist` measure it. **It adds
-  `LATENCY_SAMPLES` (22) of delay at the base rate**, which `Voice::latency_samples` exposes; the
-  plugin deliberately does not report it (its AGENTS.md says why). The VCA gates the delayed
+  `LATENCY_SAMPLES` (22) of delay at the base rate**, which `Voice::latency_samples` exposes and
+  the plugin reports at activation. The VCA gates the delayed
   audio, as the hardware's amplifier gates its filter's output.
 - **`filter.rs`**: above `max_nominal_cutoff_hz` the nominal cutoff no longer stops. Each pole
   clamps at the limit on its own, the widest first (`above_the_exact_ratio_ceiling_the_poles_pin_one_by_one`),

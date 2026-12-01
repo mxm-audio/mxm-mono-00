@@ -581,8 +581,8 @@ impl Voice {
         v
     }
 
-    /// What the ladder's oversampling delays the output by, in samples at the base rate. Stated
-    /// here; the plugin deliberately does not report it, for the reason its AGENTS.md gives.
+    /// What the ladder's oversampling delays the output by, in samples at the base rate: the figure
+    /// the plugin reports to the host at activation.
     pub const fn latency_samples() -> u32 {
         crate::oversample::LATENCY_SAMPLES as u32
     }

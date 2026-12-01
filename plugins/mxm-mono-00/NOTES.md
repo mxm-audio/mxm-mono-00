@@ -315,17 +315,18 @@ cross 0.45 of it, panicked on the audio thread.
 `the_rate_floor_activates_and_plays_at_every_parameter_extreme` a held note at the floor with every
 parameter at its default and at either end.
 
-## Twenty-two samples of latency, deliberately not reported
+## Twenty-two samples of latency, reported at activation
 
 The DSP runs its ladder at twice the rate between a half-band pair, which delays the audio by
 `Voice::latency_samples()` — twenty-two samples at the base rate, about half a millisecond at
-48 kHz. **`activate` does not report it**, and the first build that did could not be loaded by
-the player: nice-plug turns a latency report into `request_restart` when the plugin is already
-active, the restart runs `activate` again, which reports again, and the player's headless session
-does not come back from the restart. A report only on the first activation would avoid the loop
-but not the restart. Half a millisecond on an instrument is below any host's note-alignment
-concern, so the figure stays a documented fact rather than a declared one. Revisit if a DAW test
-shows it mattering.
+48 kHz. **`activate` reports it** (2026-12-01), as the kit's conventions ask of every late path,
+so a DAW lines the instrument up with the rest of a project and an export starts on the beat.
+Half a millisecond is not heard as lateness, but two layered parts 22 samples apart comb.
+
+It is safe to report from `activate` because nice-plug tells a latency set while activating inside
+that same `activate` and asks no restart (its `PATCHES.md`, *Latency told only inside `activate`*,
+2026-11-23 and 2026-11-24): a restart asked from inside an activation is one MXM Player's headless
+session does not come back from. Modal Synth and Thanks EG report theirs the same way.
 
 ## Smoothed and unsmoothed, and the one exception
 

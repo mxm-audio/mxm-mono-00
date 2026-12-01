@@ -114,9 +114,9 @@ rules, the editor contract — live in the parent and are not restated here. Thi
   ([NOTES.md § Tempo sync](NOTES.md#tempo-sync-is-resolved-once-per-block-from-the-transport)).
 - `activate` returns `false`, before anything changes, for a non-finite rate or one below
   `mxm_mono_00_dsp::MIN_SAMPLE_RATE` (`activation_refuses_a_non_finite_rate_and_any_below_the_floor`).
-- **`activate` does not report `Voice::latency_samples()`**: nice-plug turns a report on an active
-  plugin into a restart loop the player does not survive. Revisit if a DAW test shows it mattering
-  ([NOTES.md § Latency](NOTES.md#twenty-two-samples-of-latency-deliberately-not-reported)).
+- **`activate` reports `Voice::latency_samples()`**, once, and keeps it
+  (`activation_reports_the_ladders_latency`; the kit's `docs/plugin-conventions.md`, *Latency is
+  fixed*) ([NOTES.md § Latency](NOTES.md#twenty-two-samples-of-latency-reported-at-activation)).
 - Smoothed: levels, amounts, cutoffs, pulse widths, tune, sustains, LFO offsets. Not smoothed:
   envelope times, rates, switches, the matrix, trigger modes. The delay time is the one smoothed time.
 

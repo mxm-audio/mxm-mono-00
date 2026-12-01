@@ -104,7 +104,7 @@ red if somebody tidies them:
   position at every cutoff; `no_configuration_asks_for_more_than_k_max` holds `K_MAX`
   ([NOTES.md § Resonance](NOTES.md#the-resonance-control-sings-from-the-same-position-at-every-cutoff)).
 - Only the ladder runs at twice the rate (`oversample.rs`); `Voice::latency_samples` exposes
-  `LATENCY_SAMPLES` and the plugin deliberately does not report it. Above `max_nominal_cutoff_hz`
+  `LATENCY_SAMPLES`, which the plugin reports at activation. Above `max_nominal_cutoff_hz`
   the poles pin one by one ([NOTES.md § The ladder](NOTES.md#the-ladder-runs-at-twice-the-rate-and-past-its-exact-ceiling-the-poles-pin-one-by-one)).
 - `hpf::NYQUIST_FRACTION` bounds every prewarped corner; `MIN_SAMPLE_RATE` is the lowest activation
   rate, as `f32::clamp` panics on crossed bounds. It passes NaN: the NaN guard is nice-plug's setter.

@@ -16,8 +16,8 @@
 //!
 //! **Latency.** The pair delays the ladder's path by [`LATENCY_SAMPLES`] base samples, about half
 //! a millisecond at 48 kHz. The VCA's gate and envelope act on the delayed audio, which is what
-//! the hardware's amplifier does to its filter's output in any case. The plugin does not report
-//! the figure — its AGENTS.md says why.
+//! the hardware's amplifier does to its filter's output in any case. The plugin reports the figure
+//! to the host at activation.
 
 use mxm_dsp::guard::flush;
 

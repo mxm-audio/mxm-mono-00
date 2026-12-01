@@ -543,7 +543,7 @@ impl Plugin for MxmMono00 {
         &mut self,
         _audio_io_layout: &AudioIOLayout,
         buffer_config: &BufferConfig,
-        _context: &mut impl ActivateContext<Self>,
+        context: &mut impl ActivateContext<Self>,
     ) -> bool {
         // A new activation starts with no tempo and nothing resolved: the first callback reports
         // the tempo, so neither the audio nor an editor frame before it shows the last session's
@@ -563,8 +563,11 @@ impl Plugin for MxmMono00 {
         self.voice.set_sample_rate(self.sample_rate);
         self.voice.reset();
         self.telemetry.publish_sample_rate(self.sample_rate);
-        // The ladder's oversampling delays the audio by `Voice::latency_samples()`, twenty-two
-        // samples, and it is **deliberately not reported**: see the crate's AGENTS.md.
+        // The ladder's oversampling delays the audio by `Voice::latency_samples()`, reported once
+        // here and kept, so a host lines the instrument up with the rest of a project
+        // (`docs/plugin-conventions.md`, *Latency is fixed*). nice-plug tells it inside this
+        // `activate`, asking no restart.
+        context.set_latency_samples(Voice::latency_samples());
         true
     }
 
@@ -1541,6 +1544,41 @@ mod sample_rate_floor {
             });
             let out = render(&mut plugin, 4_000);
             assert!(out.iter().all(|s| s.is_finite()), "{extreme:?}");
+        }
+    }
+
+    /// **The ladder's delay is reported at activation**, at every rate, so a host compensates it.
+    #[test]
+    fn activation_reports_the_ladders_latency() {
+        struct Recording(std::cell::Cell<Option<u32>>);
+        impl ActivateContext<MxmMono00> for Recording {
+            fn plugin_api(&self) -> PluginApi {
+                PluginApi::Clap
+            }
+            fn execute(&self, _task: ()) {}
+            fn set_latency_samples(&self, samples: u32) {
+                self.0.set(Some(samples));
+            }
+            fn set_current_voice_capacity(&self, _capacity: u32) {}
+        }
+        for sample_rate in [44_100.0, 48_000.0, 96_000.0, 192_000.0] {
+            let mut plugin = MxmMono00::default();
+            let mut context = Recording(std::cell::Cell::new(None));
+            assert!(plugin.activate(
+                &MxmMono00::AUDIO_IO_LAYOUTS[0],
+                &BufferConfig {
+                    sample_rate,
+                    min_buffer_size: Some(1),
+                    max_buffer_size: 4096,
+                    process_mode: ProcessMode::Realtime,
+                },
+                &mut context,
+            ));
+            assert_eq!(
+                context.0.get(),
+                Some(Voice::latency_samples()),
+                "{sample_rate} Hz"
+            );
         }
     }
 
