@@ -51,9 +51,8 @@ pub const VST3_CLASS_ID: [u8; 16] = [
     0x5c, 0x2f, 0x4f, 0x95, 0x6a, 0x76, 0x98, 0x70, 0x32, 0x9b, 0xbe, 0xed, 0x54, 0xf3, 0x7f, 0x2f,
 ];
 
-// Public for `apps/mxm-layout-lab` (in the private archive since the split) on the
-// `dynamic-layout` branch: the lab draws these real cards outside a host. Nothing else about them
-// changes, and the shipped cdylib is unaffected.
+// Public for the layout lab on the `dynamic-layout` branch: the lab draws these real cards
+// outside a host. Nothing else about them changes, and the shipped cdylib is unaffected.
 pub mod editor;
 pub mod params;
 pub mod preset;

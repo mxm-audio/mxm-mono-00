@@ -159,8 +159,8 @@ rules, the editor contract — live in the parent and are not restated here. Thi
 - Route halves get their own permanent `navigation::at` ids; the coverage check reveals every route
   and opens Advanced (`REVEAL`) before it runs
   ([NOTES.md § Keyboard cursor](NOTES.md#the-keyboard-cursor-reaches-every-route-and-the-coverage-check-has-to-reveal-them)).
-- `editor`, `params` and `telemetry` are `pub` for the layout lab (`apps/mxm-layout-lab`, in the
-  private archive since the split): a bench API, not a host identifier. This crate owns parameter binding only; shared UI owns geometry and interaction.
+- `editor`, `params` and `telemetry` are `pub` for the layout lab: a bench API, not a host
+  identifier. This crate owns parameter binding only; shared UI owns geometry and interaction.
 - `tests/routing_editor.rs` must drive the real `editor::panel`; geometry or parameter-count tests
   are no substitute, and these checks must survive layout rewrites
   ([NOTES.md § Routing editor tests](NOTES.md#what-the-routing-editor-tests-prove-and-what-they-do-not)).
@@ -186,7 +186,6 @@ cargo test -p mxm-mono-00 --test routing_editor # every target through the panel
 cargo test -p mxm-mono-00 --lib every_card_passes_the_tree_checks_in_every_state
 # Every page, light and dark, for review -> target/layout-tree/mxm-mono-00/<MXM_PICTURES tag>/
 MXM_PICTURES=after cargo test -p mxm-mono-00 --lib tree_pictures -- --ignored
-cargo test -p mxm-layout-lab --no-default-features --features mono-00 # the lab draws these cards (private archive only)
 cargo clippy -p mxm-mono-00 --all-targets
 cargo xtask bundle mxm-mono-00              # debug, for the allocation assertions
 clap-validator validate "target/bundled/mxm-mono-00.clap"

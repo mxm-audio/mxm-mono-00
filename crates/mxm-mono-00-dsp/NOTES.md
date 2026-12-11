@@ -4,8 +4,7 @@ The detail behind this folder's AGENTS.md: history, measurements, rationale and 
 
 ## Purpose: the design record and the four modules
 
-The design record is `plans/plan-mxm-mono-00.md` (`plans/plan-mxm-mono-00.md` in the private archive); the research is
-`research:instruments/system-100.md`. **Module 1, the voice
+The research is `research:instruments/system-100.md`. **Module 1, the voice
 with the plug-out's defaults fixed in place** — one VCO, the noise, the mixer's saturator, the
 passive HPF, the diode ladder, the VCA, two envelopes with their three trigger modes, LFO-1 with its
 five shapes, portamento and glide; **module 2** — VCO-2 with strong and weak sync, the ring
@@ -50,9 +49,7 @@ the bell patch, which is where a 2× ring modulator would go if it is.
 
 ## The patch bay: eighteen targets, twenty-five sources, and a unit delay on backward connections
 
-`routing.rs` is the instrument's own declaration under
-`plans/plan-modulation-routing.md` (`plans/plan-modulation-routing.md` in the private archive) and
-`plan-mxm-mono-00-modulation.md` (`plans/plan-mxm-mono-00-modulation.md` in the private archive); `matrix.rs` keeps the
+`routing.rs` is the instrument's own routing declaration; `matrix.rs` keeps the
 two tables that bind — **the evaluation order** (keyboard and the performance inputs → LFOs → S&H →
 envelopes → glide and VCO-1 → VCO-2 → ring modulator and noise → mixer → the chain) and **the column
 scale** (ten-volt units: an LFO sawtooth 0 … 1, a VCO ±0.5, an envelope 0 … 0.6, a gate 0 / 1, the

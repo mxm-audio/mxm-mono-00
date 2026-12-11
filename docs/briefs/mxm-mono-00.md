@@ -6,7 +6,7 @@ order, then records the deliberate deviations and the decisions the plan
 
 *Since the split (2026-10-06):* the design system is mxm-kit's
 [`docs/MXM_DESIGN_SYSTEM.md`](https://github.com/mxm-audio/mxm-kit/blob/main/docs/MXM_DESIGN_SYSTEM.md),
-`crates/ui` is mxm-kit's too, and the plans cited here are in the private archive.
+and `crates/ui` is mxm-kit's too.
 
 **Instrument:** a monophonic semi-modular with two oscillators, two envelopes, two LFOs, a
 sample-and-hold, a ring modulator, seventeen routable targets taking twenty-five sources each, and three effects.

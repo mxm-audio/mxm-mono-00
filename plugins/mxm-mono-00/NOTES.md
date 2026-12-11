@@ -2,9 +2,6 @@
 
 The detail behind this folder's AGENTS.md: history, measurements, rationale and worked examples. AGENTS.md is the contract; this file is the reference it links to.
 
-*Since the split (2026-10-06):* the `plans/` cited below are the design history, in the private
-archive.
-
 ## Ownership: the files
 
 `Cargo.toml`, `README.md`, `control-map.json`, `presets/`, and `src/` — `lib.rs`,
@@ -523,13 +520,13 @@ check would pass on an editor that had lost those two.
 ## `editor`, `params` and `telemetry` are public
 
 They are `pub`, along with `editor`'s two sub-modules, so
-`apps/mxm-layout-lab` (`apps/mxm-layout-lab/AGENTS.md` in the private archive) can draw **these real cards** on its
+the layout lab can draw **these real cards** on its
 bench instead of copying two thousand lines of section code that would then drift. **The same is
 true of the other four instruments**, and their `Section` enum, `SECTIONS` and `title()` with it.
 
 This is an in-repository bench API, not a permanent host identifier. *Since the split
-(2026-10-06)* the lab and the other instruments are no longer in this repository: the lab stays in
-the private archive, and each instrument has its own repository. `binding` and `sections`
+(2026-10-06)* the lab and the other instruments are no longer in this repository; each instrument
+has its own repository. `binding` and `sections`
 remain public so the lab can draw real cards; its matrix comparison is lab-owned. CLAP identity and
 permanent parameter IDs are unaffected.
 
