@@ -437,8 +437,7 @@ the controls' own size rules (A2). There is no floor to re-measure after a conte
   knob it syncs).
 - **Each oscillator's Range is six buttons**, 64' to 2', on a row of its own above the waveform —
   the owner, 2026-09-27: every range is buttons, never a drop-down (design system §7.3's range
-  exception). It was a caret selector beside the waveform; the editor opened 1694 × 1064 then and
-  1694 × 987 now.
+  exception).
 - The Advanced expander is `tree::disclosure`: the card reserves its body open, so opening it never
   grows the card or moves anything outside it — what is under it in the card moves down into the
   room at the card's foot. Its state is

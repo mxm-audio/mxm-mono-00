@@ -31,7 +31,7 @@ use std::sync::Arc;
 
 use egui::Ui;
 use mxm_mono_00_dsp::voice::Activity;
-use mxm_ui::space::{SPACE_3, SPACE_4};
+use mxm_ui::space::{GUTTER, SPACE_3};
 use mxm_ui::theme::Tokens;
 use nice_plug::context::gui::GuiContext;
 use nice_plug::prelude::*;
@@ -44,7 +44,7 @@ use crate::telemetry::Telemetry;
 ///
 /// **Derived, not chosen**: the quarter-4K budget hugged around every page, which
 /// `tests::the_opening_size_is_the_budget_hugged` holds.
-const REFERENCE: (u32, u32) = (1694, 987);
+const REFERENCE: (u32, u32) = (1813, 908);
 
 /// The wider of one S&H card with the panel gutters and the vertical scrollbar, and the app bar at
 /// its last compact step. The bar decides it: `the_app_bar_holds_in_the_minimum_window` measures it.
@@ -230,7 +230,7 @@ pub fn panel(
         .frame(
             egui::Frame::new()
                 .fill(tokens.canvas)
-                .inner_margin(egui::Margin::same(SPACE_4 as i8)),
+                .inner_margin(egui::Margin::same(GUTTER as i8)),
         )
         .show(ui, |ui| {
             if *view == mxm_ui::paging::PARAMETERS {
@@ -625,7 +625,7 @@ mod tests {
                 .iter()
                 .map(egui::Rect::bottom)
                 .fold(0.0_f32, f32::max)
-                + SPACE_4;
+                + GUTTER;
         }
         let (ctx, _) = lay_out(view, REFERENCE.0 as f32, REFERENCE.1 as f32, expanded);
         mxm_ui::paging::editor::report(&ctx)
@@ -634,7 +634,7 @@ mod tests {
             .iter()
             .map(|(_, r)| r.bottom())
             .fold(0.0_f32, f32::max)
-            + SPACE_4
+            + GUTTER
     }
 
     /// Where every card landed on the `Synth` view, at a given width.

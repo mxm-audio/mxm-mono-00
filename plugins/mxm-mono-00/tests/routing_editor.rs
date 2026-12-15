@@ -754,6 +754,15 @@ fn navigation_has_no_patch_page_and_sample_hold_is_editable_on_synth() {
     );
     host.0.lock().unwrap().clear();
 
+    // The opening size holds every card on one page, with no tabs; a smaller window has them.
+    harness.set_size(vec2(1280.0, 720.0));
+    harness.run_steps(3);
+    let pages = mxm_ui::paging::editor::report(&harness.ctx)
+        .unwrap()
+        .plan
+        .pages;
+    assert!(pages.len() > 1, "the smaller window still has one page");
+
     // ViewBar paints its labels: click their actual rectangles rather than assuming tab geometry.
     for (key, body) in [(11, "Phaser"), (3, "Sample & Hold")] {
         let report = mxm_ui::paging::editor::report(&harness.ctx).unwrap();

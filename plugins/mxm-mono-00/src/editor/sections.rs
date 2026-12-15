@@ -405,7 +405,8 @@ fn routes(ui: &Ui, params: &MxmMono00Params, target: usize) -> Option<Node<Leaf>
     ))
 }
 
-/// A target's routes `SPACE_3` below the control they move, as the cards space them.
+/// A target's routes `SPACE_3` below the control they move, as the cards space them. A target's
+/// under another's are [`routes`] as they are, so a run of them reads as one list.
 fn routes_below(ui: &Ui, params: &MxmMono00Params, target: usize) -> Option<Node<Leaf>> {
     routes(ui, params, target).map(|node| pad(SPACE_3, node))
 }
@@ -434,7 +435,7 @@ pub fn synth_card(ui: &Ui, section: Section, params: &MxmMono00Params) -> Node<L
                 ),
             )),
             routes_below(ui, params, target::VCO1_WIDTH),
-            routes_below(ui, params, target::VCO1_PITCH),
+            routes(ui, params, target::VCO1_PITCH),
         ],
         // The interval is what sync and the ring modulator turn into timbre: Standard. Its pitch
         // input carries the glide and VCO LFO halves of DESTINATION, and the 102's own EXT CV jack.
@@ -453,7 +454,7 @@ pub fn synth_card(ui: &Ui, section: Section, params: &MxmMono00Params) -> Node<L
                 ),
             )),
             routes_below(ui, params, target::VCO2_PITCH),
-            routes_below(ui, params, target::VCO2_WIDTH),
+            routes(ui, params, target::VCO2_WIDTH),
             Some(pad(SPACE_3, switch(params, "syncstrength", None))),
             routes_below(ui, params, target::VCO2_SYNC),
         ],
@@ -504,9 +505,9 @@ pub fn synth_card(ui: &Ui, section: Section, params: &MxmMono00Params) -> Node<L
                 &[("initialgain", COMPACT), ("tone", COMPACT)],
             )),
             routes_below(ui, params, target::AMPLIFIER),
-            routes_below(ui, params, target::TREMOLO),
+            routes(ui, params, target::TREMOLO),
             // The collection's standard Amplitude, after the VCA and its tremolo.
-            routes_below(ui, params, target::AMPLITUDE),
+            routes(ui, params, target::AMPLITUDE),
         ],
         // The four times as sliders, because the point is comparing them (§7.1); two by two in
         // reading order, so the card stays the height of two.
@@ -619,12 +620,13 @@ pub fn fx_card(ui: &Ui, params: &MxmMono00Params) -> Node<Leaf> {
             ),
         ],
     ))];
-    body.extend(
-        Section::Fx
-            .targets()
-            .iter()
-            .map(|&t| routes_below(ui, params, t)),
-    );
+    body.extend(Section::Fx.targets().iter().enumerate().map(|(n, &t)| {
+        if n == 0 {
+            routes_below(ui, params, t)
+        } else {
+            routes(ui, params, t)
+        }
+    }));
     stack(body.into_iter().flatten().collect())
 }
 
