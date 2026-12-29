@@ -140,12 +140,17 @@ rules, the editor contract — live in the parent and are not restated here. Thi
   `page_items` key is a card's permanent id, not its position**; retired keys (12, 13) are never
   reused ([NOTES.md § The editor](NOTES.md#the-editor-and-its-brief)).
 - Volume is in the app bar under key 64, never on a card (`volume_is_drawn_once_in_the_app_bar`).
-- **Every routing target carries a `mxm_modulation_params::ui::stack` directly beneath the control it
-  moves.** No Patch page, overview, hidden matrix or grid mode; no destination or source selector on
-  any card; no input-name column or routing footer. S&H sits under Modulators; Voice carries no stack.
-- A target with nothing routed draws no group, only `‹ modulate ›` (outside the group, carrying the
-  target's name). A row ends in a remove; its amount is signed and bipolar; add and remove are each
-  one begin/set/end gesture. `routing_shown_as_controls()` is lab-only: never in the shipped panel
+- **Routing is added from each modulatable control's tucked bare `+` trigger** (`Coarse`, `Pulse
+  width`, `Sync strength`, `Cutoff`, `Rate`) or compact `<panel>+` chip (`Input +`, `External
+  input +`, `Level +`, `Tremolo +`, `Amplitude +`, `Gate +`, `Phaser rate +`, `Phaser centre +`),
+  and active routes appear in a bordered group at the bottom of their card
+  (`mxm_modulation_params::ui::active_stack`). No Patch page, overview, hidden matrix or grid mode;
+  no destination or source selector on any card; no input-name column or routing footer. S&H sits
+  under Modulators; Voice carries no stack.
+- An unrouted target takes zero vertical space while its card reserves `route_min_width` so adding a
+  route never widens the card. A row ends in a remove; its amount is signed and bipolar; add and
+  remove are each one begin/set/end gesture. `routing_shown_as_controls()` is lab-only: never in the
+  shipped panel
   ([NOTES.md § Routing beneath](NOTES.md#routing-belongs-beneath-every-associated-control--never-passive-text-or-a-detached-footer)).
 - Inputs are named for what they move, never *Modulator*; generator names come from
   `routing::SOURCE_NAMES`. A painted name drops the prefix its card title states

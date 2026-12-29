@@ -20,7 +20,7 @@ use egui::Ui;
 use mxm_mono_00_dsp::matrix::Column;
 use mxm_mono_00_dsp::routing::{TARGET_NAMES, target};
 use mxm_ui::control::{Size, Wave};
-use mxm_ui::space::{SPACE_1, SPACE_3, SPACE_4};
+use mxm_ui::space::{SPACE_1, SPACE_2, SPACE_3, SPACE_4};
 use mxm_ui::theme::Tokens;
 use mxm_ui::tree::{
     self, Height, Kind, Node, leaf, pad, pad_all, row_gap, stack, switch_beside_knob,
@@ -283,8 +283,12 @@ pub enum Leaf {
     Switch(&'static str, Option<Size>),
     Waves(&'static str),
     Toggle(&'static str),
-    /// One routing target's stack.
+    /// One routing target's active stack.
     Routes(usize),
+    /// A tucked bare `+` trigger beside a toggle, switch or slider.
+    ModTrigger(usize),
+    /// A compact `<panel>+` chip for a target with no dedicated control on its card.
+    ModChip(usize),
 }
 
 /// A stepped parameter's cells, **labelled by the parameter itself**: each is its option's own
@@ -383,106 +387,204 @@ fn waves(params: &MxmMono00Params, id: &'static str) -> Node<Leaf> {
     )
 }
 
-/// One target's routes, as the shared stack states its size: its narrowest is every route revealed
-/// at its widest reading, its height the patch as it stands. `None` while the layout lab shows the
-/// routing as controls of its own ([`routing_shown_as_controls`]), which draws no stack at all.
-fn routes(ui: &Ui, params: &MxmMono00Params, target: usize) -> Option<Node<Leaf>> {
-    if ui.data(|d| d.get_temp::<bool>(routing_shown_as_controls())) == Some(true) {
+/// The modulation target whose tucked `+` lives on knob `id`, if any.
+fn knob_target(id: &str) -> Option<usize> {
+    match id {
+        "coarse1" => Some(target::VCO1_PITCH),
+        "pw1" => Some(target::VCO1_WIDTH),
+        "coarse2" => Some(target::VCO2_PITCH),
+        "pw2" => Some(target::VCO2_WIDTH),
+        "cutoff" => Some(target::CUTOFF),
+        "lfo1rate" => Some(target::LFO1_RATE),
+        "lfo2rate" => Some(target::LFO2_RATE),
+        _ => None,
+    }
+}
+
+fn modulate_key(target: usize) -> String {
+    format!("modulate {}", TARGET_NAMES[target].to_lowercase())
+}
+
+fn routing_suppressed(ui: &Ui) -> bool {
+    ui.data(|d| d.get_temp::<bool>(routing_shown_as_controls())) == Some(true)
+}
+
+/// Compact inline chip for a target without a dedicated control on its card, omitted while the
+/// layout lab replaces routing with its own controls.
+fn mod_chip(ui: &Ui, target: usize) -> Option<Node<Leaf>> {
+    if routing_suppressed(ui) {
         return None;
     }
-    let size = mxm_modulation_params::ui::stack_size(
-        ui,
-        mxm_mono_00_dsp::routing::TARGET_PANEL_NAMES[target],
-        &params.routes.all()[target].1.offered_routes(target),
-    );
     Some(leaf(
-        Leaf::Routes(target),
-        Kind::Custom {
-            min_width: size.x,
-            height: Height::Fixed(size.y),
-            fills: true,
+        Leaf::ModChip(target),
+        Kind::ModChip {
+            label: mxm_mono_00_dsp::routing::TARGET_PANEL_NAMES[target].to_owned(),
         },
     ))
 }
 
-/// A target's routes `SPACE_3` below the control they move, as the cards space them. A target's
-/// under another's are [`routes`] as they are, so a run of them reads as one list.
-fn routes_below(ui: &Ui, params: &MxmMono00Params, target: usize) -> Option<Node<Leaf>> {
-    routes(ui, params, target).map(|node| pad(SPACE_3, node))
+/// A compact wrapping strip of `<panel>+` chips for targets without dedicated controls on their
+/// card.
+fn mod_chips(ui: &Ui, targets: &[usize]) -> Option<Node<Leaf>> {
+    if routing_suppressed(ui) {
+        return None;
+    }
+    Some(Node::Wrap {
+        gap: SPACE_4,
+        row_gap: SPACE_2,
+        children: targets
+            .iter()
+            .map(|&t| {
+                leaf(
+                    Leaf::ModChip(t),
+                    Kind::ModChip {
+                        label: mxm_mono_00_dsp::routing::TARGET_PANEL_NAMES[t].to_owned(),
+                    },
+                )
+            })
+            .collect(),
+    })
+}
+
+/// Active routes for `targets` on a card: unrouted targets take zero vertical space, while the
+/// card still reserves the route row's minimum width so adding one never widens the card.
+fn with_routes(
+    ui: &Ui,
+    params: &MxmMono00Params,
+    mut body: Vec<Node<Leaf>>,
+    targets: &[usize],
+) -> Node<Leaf> {
+    if routing_suppressed(ui) {
+        return stack(body);
+    }
+    let mut first = true;
+    for &target in targets {
+        let target_routes = params.routes.all()[target].1.offered_routes(target);
+        if target_routes
+            .iter()
+            .any(mxm_modulation_params::Route::is_present)
+        {
+            let size = mxm_modulation_params::ui::active_stack_size(
+                ui,
+                mxm_mono_00_dsp::routing::TARGET_PANEL_NAMES[target],
+                &target_routes,
+            );
+            let node = leaf(
+                Leaf::Routes(target),
+                Kind::Custom {
+                    min_width: size.x,
+                    height: Height::Fixed(size.y),
+                    fills: true,
+                },
+            );
+            body.push(if first && !body.is_empty() {
+                pad(SPACE_3, node)
+            } else {
+                node
+            });
+            first = false;
+        }
+    }
+    let route_floor = targets
+        .iter()
+        .map(|&target| {
+            mxm_modulation_params::ui::route_min_width(
+                ui,
+                mxm_mono_00_dsp::routing::TARGET_PANEL_NAMES[target],
+                &params.routes.all()[target].1.offered_routes(target),
+            )
+        })
+        .fold(0.0_f32, f32::max);
+    if route_floor > 0.0 {
+        tree::reserve(stack(body), vec![Node::Space(egui::vec2(route_floor, 0.0))])
+    } else {
+        stack(body)
+    }
 }
 
 /// The body of one `Synth` card, as a tree.
 #[must_use]
 pub fn synth_card(ui: &Ui, section: Section, params: &MxmMono00Params) -> Node<Leaf> {
     let gap = ui.spacing().item_spacing.x;
-    let mut body: Vec<Option<Node<Leaf>>> = match section {
+    let suppressed = routing_suppressed(ui);
+    let (mut body, route_targets): (Vec<Option<Node<Leaf>>>, &[usize]) = match section {
         // The octave as buttons — six, §7.3's range exception (the owner, 2026-09-27: every range
         // is buttons, never a drop-down) — then the waveform, drawn rather than spelled, on a row of
-        // its own, since the two do not share a card's width; the tune and the manual width next, with
-        // what moves the width beneath; the pitch input last. The PWM switch and its depth are
-        // routes: a source narrows the pulse from square and the manual width stands aside (wart
-        // 4). The pitch input is the plug-out's EXT CV jack — normalled to VCO-2 — with the glide
-        // and VCO LFO that DESTINATION sent here, each now a source chosen on this card.
-        Section::Oscillator1 => vec![
-            Some(switch(params, "range1", None)),
-            Some(pad(SPACE_3, waves(params, "wave1"))),
-            Some(pad(
-                SPACE_3,
-                knobs(
+        // its own, since the two do not share a card's width; the tune and the manual width next.
+        // Coarse carries the pitch `+` trigger and Pulse width carries the width `+` trigger.
+        Section::Oscillator1 => (
+            vec![
+                Some(switch(params, "range1", None)),
+                Some(pad(SPACE_3, waves(params, "wave1"))),
+                Some(pad(
+                    SPACE_3,
+                    knobs(
+                        ui,
+                        params,
+                        &[("coarse1", STANDARD), ("fine1", COMPACT), ("pw1", COMPACT)],
+                    ),
+                )),
+            ],
+            &[target::VCO1_WIDTH, target::VCO1_PITCH],
+        ),
+        // The interval is what sync and the ring modulator turn into timbre: Standard. Coarse and
+        // Pulse width carry their tucked `+` triggers, and Sync strength pairs with the sync `+`
+        // trigger.
+        Section::Oscillator2 => {
+            let sync_row = if suppressed {
+                switch(params, "syncstrength", None)
+            } else {
+                row_gap(
+                    mxm_ui::control::MOD_TRIGGER_GAP,
+                    vec![
+                        switch(params, "syncstrength", None),
+                        leaf(Leaf::ModTrigger(target::VCO2_SYNC), Kind::ModTrigger),
+                    ],
+                )
+            };
+            (
+                vec![
+                    Some(switch(params, "range2", None)),
+                    Some(pad(SPACE_3, waves(params, "wave2"))),
+                    Some(pad(
+                        SPACE_3,
+                        knobs(
+                            ui,
+                            params,
+                            &[("coarse2", STANDARD), ("fine2", COMPACT), ("pw2", COMPACT)],
+                        ),
+                    )),
+                    Some(pad(SPACE_3, sync_row)),
+                ],
+                &[target::VCO2_PITCH, target::VCO2_WIDTH, target::VCO2_SYNC],
+            )
+        }
+        // **A generator of its own**, beside the oscillators: its carrier is always VCO-2, and
+        // what multiplies it is chosen here — Oscillator 1 at Init. Its level is the Mixer's,
+        // beside the oscillators' levels.
+        Section::RingMod => (
+            vec![mod_chip(ui, target::RING_INPUT)],
+            &[target::RING_INPUT],
+        ),
+        // Four levels as sliders — the two oscillators, noise and the ring modulator — because the
+        // point is comparing them (§7.1). External input has no dedicated control on the card, so
+        // it sits as a compact chip above any active routes.
+        Section::Mixer => (
+            vec![
+                Some(faders(
                     ui,
                     params,
-                    &[("coarse1", STANDARD), ("fine1", COMPACT), ("pw1", COMPACT)],
-                ),
-            )),
-            routes_below(ui, params, target::VCO1_WIDTH),
-            routes(ui, params, target::VCO1_PITCH),
-        ],
-        // The interval is what sync and the ring modulator turn into timbre: Standard. Its pitch
-        // input carries the glide and VCO LFO halves of DESTINATION, and the 102's own EXT CV jack.
-        // **The SYNC switch is the route's presence**, so there is no separate toggle: a source on
-        // that input syncs, and its depth is how hard the reset pulls. STRONG and WEAK stay above
-        // it, because that is a different question and the hardware's own switch.
-        Section::Oscillator2 => vec![
-            Some(switch(params, "range2", None)),
-            Some(pad(SPACE_3, waves(params, "wave2"))),
-            Some(pad(
-                SPACE_3,
-                knobs(
-                    ui,
-                    params,
-                    &[("coarse2", STANDARD), ("fine2", COMPACT), ("pw2", COMPACT)],
-                ),
-            )),
-            routes_below(ui, params, target::VCO2_PITCH),
-            routes(ui, params, target::VCO2_WIDTH),
-            Some(pad(SPACE_3, switch(params, "syncstrength", None))),
-            routes_below(ui, params, target::VCO2_SYNC),
-        ],
-        // **A generator of its own**, beside the oscillators: its carrier is always VCO-2, which the
-        // caption says because nothing else can, and what multiplies it is chosen here — Oscillator
-        // 1 at Init. Its level is the Mixer's, beside the oscillators' levels.
-        Section::RingMod => vec![routes(ui, params, target::RING_INPUT)],
-        // Four levels as sliders — the two oscillators, noise and the ring modulator, as the 102's
-        // mixer had its own RING MOD slider — because the point is comparing them (§7.1); two by
-        // two, in reading order, so the card stays the height of two. **The whole card's width**:
-        // with the noise's colour switch beside them the sliders came out 82 points wide and a
-        // level's name collided with its neighbour's. The switch sits below, on a line of its own. **External input is the EXT IN jack**, the plug-out's shared RING MOD / EXT IN slider
-        // split back into the 102's two: any source at a level of its own, and they add.
-        Section::Mixer => vec![
-            Some(faders(
-                ui,
-                params,
-                &["vco1level", "vco2level", "noiselevel", "ringmodlevel"],
-            )),
-            Some(pad(SPACE_3, switch(params, "noisecolour", None))),
-            routes_below(ui, params, target::MIXER_INPUT),
-        ],
+                    &["vco1level", "vco2level", "noiselevel", "ringmodlevel"],
+                )),
+                Some(pad(SPACE_3, switch(params, "noisecolour", None))),
+                mod_chip(ui, target::MIXER_INPUT).map(|n| pad(SPACE_3, n)),
+            ],
+            &[target::MIXER_INPUT],
+        ),
         // Cutoff and Resonance at Primary, adjacent — the brief's §2 — the other corner beside them
-        // on the same grid. **One cutoff input**, as `mxm-mono-01` has: the VCF ADSR IN and LFO IN
-        // jacks and KYBD CV all moved the one thing, and their normals — Envelope 1, LFO 1 and the
-        // keyboard, whose depth is key follow — are wired here at zero at Init.
-        Section::Filter => vec![
-            Some(knobs(
+        // on the same grid. Cutoff carries the tucked `+` trigger for its routes.
+        Section::Filter => (
+            vec![Some(knobs(
                 ui,
                 params,
                 &[
@@ -490,83 +592,93 @@ pub fn synth_card(ui: &Ui, section: Section, params: &MxmMono00Params) -> Node<L
                     ("resonance", PRIMARY),
                     ("hpf", COMPACT),
                 ],
-            )),
-            routes_below(ui, params, target::CUTOFF),
-        ],
+            ))],
+            &[target::CUTOFF],
+        ),
         // Initial gain and the plug-out's tone tilt side by side at the top (the owner, 2026-09-25),
-        // then what opens the VCA — Envelope 2 at full depth in the init patch, where its retired
-        // `vcaenv` knob started — and the VCA LFO input, wired to LFO 1 at Init, which can only dip
-        // the level (wart 3). Volume, which ends the chain after the effects, is in the app bar
-        // beside the meter (§3.1).
-        Section::Amplifier => vec![
-            Some(knobs(
-                ui,
-                params,
-                &[("initialgain", COMPACT), ("tone", COMPACT)],
-            )),
-            routes_below(ui, params, target::AMPLIFIER),
-            routes(ui, params, target::TREMOLO),
-            // The collection's standard Amplitude, after the VCA and its tremolo.
-            routes(ui, params, target::AMPLITUDE),
-        ],
-        // The four times as sliders, because the point is comparing them (§7.1); two by two in
-        // reading order, so the card stays the height of two.
+        // then the three amplifier modulation targets (VCA level, Tremolo, Amplitude) as a compact
+        // chip strip above their active routes. Volume is in the app bar beside the meter (§3.1).
+        Section::Amplifier => (
+            vec![
+                Some(knobs(
+                    ui,
+                    params,
+                    &[("initialgain", COMPACT), ("tone", COMPACT)],
+                )),
+                mod_chips(ui, &[target::AMPLIFIER, target::TREMOLO, target::AMPLITUDE])
+                    .map(|n| pad(SPACE_3, n)),
+            ],
+            &[target::AMPLIFIER, target::TREMOLO, target::AMPLITUDE],
+        ),
+        // The four times as sliders, because the point is comparing them (§7.1); then the trigger
+        // switch and the Gate chip.
         Section::EnvelopeVcf | Section::EnvelopeVca => {
             let ids = section.parameters();
-            vec![
-                Some(faders(ui, params, &ids[..4])),
-                Some(pad(SPACE_3, switch(params, ids[4], None))),
-                routes_below(ui, params, section.targets()[0]),
-            ]
+            let gate = section.targets()[0];
+            (
+                vec![
+                    Some(faders(ui, params, &ids[..4])),
+                    Some(pad(SPACE_3, switch(params, ids[4], None))),
+                    mod_chip(ui, gate).map(|n| pad(SPACE_3, n)),
+                ],
+                section.targets(),
+            )
         }
-        // The rate CV jack. Its one GAIN knob is each route's own depth now, which is what lets two
-        // sources bend the rate at once — Roland's own FM-on-a-modulator trick, with a second
-        // source available beside it.
+        // Rate with its tempo sync beside it (the owner, 2026-09-25), then the offset; Rate carries
+        // the tucked `+` trigger for its rate CV routes.
         Section::Modulator1 | Section::Modulator2 => {
             let ids = section.parameters();
-            // Rate with its tempo sync beside it (the owner, 2026-09-25), then the offset.
+            (
+                vec![
+                    Some(row_gap(
+                        gap,
+                        vec![
+                            knobs(ui, params, &[(ids[0], STANDARD)]),
+                            switch_beside_knob(
+                                STANDARD,
+                                leaf(Leaf::Picture(ids[3]), Kind::SyncToggle),
+                            ),
+                            knobs(ui, params, &[(ids[2], COMPACT)]),
+                        ],
+                    )),
+                    Some(pad(SPACE_3, waves(params, ids[1]))),
+                ],
+                section.targets(),
+            )
+        }
+        Section::Voice => (
+            vec![Some(row_gap(
+                gap,
+                vec![
+                    switch(params, "priority", Some(STANDARD)),
+                    pad_all(
+                        0.0,
+                        SPACE_3,
+                        0.0,
+                        knobs(ui, params, &[("portamento", STANDARD)]),
+                    ),
+                ],
+            ))],
+            &[],
+        ),
+        // Rate with its sync beside it, then Lag, and the S&H input chip above active routes.
+        Section::SampleHold => (
             vec![
                 Some(row_gap(
-                    gap,
+                    ui.spacing().item_spacing.x,
                     vec![
-                        knobs(ui, params, &[(ids[0], STANDARD)]),
-                        switch_beside_knob(STANDARD, leaf(Leaf::Picture(ids[3]), Kind::SyncToggle)),
-                        knobs(ui, params, &[(ids[2], COMPACT)]),
+                        knobs(ui, params, &[("shrate", STANDARD)]),
+                        switch_beside_knob(
+                            STANDARD,
+                            leaf(Leaf::Picture("shsync"), Kind::SyncToggle),
+                        ),
+                        knobs(ui, params, &[("shlag", COMPACT)]),
                     ],
                 )),
-                Some(pad(SPACE_3, waves(params, ids[1]))),
-                routes_below(ui, params, section.targets()[0]),
-            ]
-        }
-        Section::Voice => vec![Some(row_gap(
-            gap,
-            vec![
-                switch(params, "priority", Some(STANDARD)),
-                pad_all(
-                    0.0,
-                    SPACE_3,
-                    0.0,
-                    knobs(ui, params, &[("portamento", STANDARD)]),
-                ),
+                mod_chip(ui, target::SH_INPUT).map(|n| pad(SPACE_3, n)),
             ],
-        ))],
-        // The sample time is the clock that runs the machine's most characteristic patches:
-        // Standard. What is sampled — the retired SAMPLE MODE's positions are LFO 1's core shapes —
-        // is chosen as sources beneath; nothing contributing is OFF.
-        // Rate with its sync beside it, as the delay's time has its own: a quarter note, and with
-        // it on, Rate's position is a division of the tempo and reads as one (the owner,
-        // 2026-09-25). Then Lag.
-        Section::SampleHold => vec![
-            Some(row_gap(
-                ui.spacing().item_spacing.x,
-                vec![
-                    knobs(ui, params, &[("shrate", STANDARD)]),
-                    switch_beside_knob(STANDARD, leaf(Leaf::Picture("shsync"), Kind::SyncToggle)),
-                    knobs(ui, params, &[("shlag", COMPACT)]),
-                ],
-            )),
-            routes_below(ui, params, target::SH_INPUT),
-        ],
+            &[target::SH_INPUT],
+        ),
         Section::Routing | Section::Fx | Section::Output => {
             unreachable!("{} is not a Synth view card", section.title())
         }
@@ -584,50 +696,55 @@ pub fn synth_card(ui: &Ui, section: Section, params: &MxmMono00Params) -> Node<L
             knobs(ui, params, &[("tune", COMPACT), ("bendrange", COMPACT)]),
         )));
     }
-    stack(body.into_iter().flatten().collect())
+    with_routes(
+        ui,
+        params,
+        body.into_iter().flatten().collect(),
+        route_targets,
+    )
 }
 
 /// The Effects card as a tree: the three levels in processing order, with the delay's time and its
-/// sync switch beside its level, then what moves the phaser. **The painted names keep their
-/// prefixes** — the card holds three modules (design system §7.1). The delay's time reads its
-/// division when synced, as every synced control does, so no caption says so.
+/// sync switch beside its level, then chips for Phaser rate and Phaser centre above active routes.
+/// **The painted names keep their prefixes** — the card holds three modules (design system §7.1).
+/// The delay's time reads its division when synced, as every synced control does, so no caption
+/// says so.
 #[must_use]
 pub fn fx_card(ui: &Ui, params: &MxmMono00Params) -> Node<Leaf> {
     let gap = ui.spacing().item_spacing.x;
-    let mut body = vec![Some(row_gap(
-        gap,
-        vec![
-            knobs(ui, params, &[("phaser", STANDARD), ("delay", STANDARD)]),
-            // The delay's sync on the time knob's grid: a quarter note, not the words (the owner,
-            // 2026-09-25); *Delay sync* stays its accessible name. **With Delay time, not between
-            // two knobs** (the owner, 2026-09-28: it sat closer to Reverb): the two are one group
-            // `SPACE_1` apart, and Reverb stands `SPACE_4` further off.
-            row_gap(
-                SPACE_1,
-                vec![
-                    knobs(ui, params, &[("delaytime", STANDARD)]),
-                    switch_beside_knob(
-                        STANDARD,
-                        leaf(Leaf::Picture("temposync"), Kind::SyncToggle),
-                    ),
-                ],
-            ),
-            pad_all(
-                0.0,
-                SPACE_4,
-                0.0,
-                knobs(ui, params, &[("reverb", STANDARD)]),
-            ),
-        ],
-    ))];
-    body.extend(Section::Fx.targets().iter().enumerate().map(|(n, &t)| {
-        if n == 0 {
-            routes_below(ui, params, t)
-        } else {
-            routes(ui, params, t)
-        }
-    }));
-    stack(body.into_iter().flatten().collect())
+    let body: Vec<Node<Leaf>> = vec![
+        Some(row_gap(
+            gap,
+            vec![
+                knobs(ui, params, &[("phaser", STANDARD), ("delay", STANDARD)]),
+                // The delay's sync on the time knob's grid: a quarter note, not the words (the
+                // owner, 2026-09-25); *Delay sync* stays its accessible name. **With Delay time,
+                // not between two knobs** (the owner, 2026-09-28: it sat closer to Reverb): the
+                // two are one group `SPACE_1` apart, and Reverb stands `SPACE_4` further off.
+                row_gap(
+                    SPACE_1,
+                    vec![
+                        knobs(ui, params, &[("delaytime", STANDARD)]),
+                        switch_beside_knob(
+                            STANDARD,
+                            leaf(Leaf::Picture("temposync"), Kind::SyncToggle),
+                        ),
+                    ],
+                ),
+                pad_all(
+                    0.0,
+                    SPACE_4,
+                    0.0,
+                    knobs(ui, params, &[("reverb", STANDARD)]),
+                ),
+            ],
+        )),
+        mod_chips(ui, Section::Fx.targets()).map(|n| pad(SPACE_3, n)),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    with_routes(ui, params, body, Section::Fx.targets())
 }
 
 /// Card `index`'s body, in paging order: the twelve [`SYNTH`] cards, then the Effects card.
@@ -720,6 +837,22 @@ pub fn paint(ui: &mut Ui, tokens: &Tokens, leaf: &Leaf, rect: egui::Rect, live: 
                 ),
                 None => bound.knob(ui, tokens, setter, size, rect.width(), live.text_entry),
             }
+            if !routing_suppressed(ui)
+                && live.text_entry.get(id).and_then(Option::as_ref).is_none()
+                && let Some(target) = knob_target(id)
+            {
+                let routes = params.routes.all()[target].1.offered_routes(target);
+                mxm_modulation_params::ui::trigger_on_knob(
+                    ui,
+                    tokens,
+                    rect,
+                    size,
+                    &modulate_key(target),
+                    TARGET_NAMES[target],
+                    &routes,
+                    setter,
+                );
+            }
         }
         Leaf::Slider(id) => {
             let bound = binding_for(id, params);
@@ -800,6 +933,34 @@ pub fn paint(ui: &mut Ui, tokens: &Tokens, leaf: &Leaf, rect: egui::Rect, live: 
             );
         }
         Leaf::Routes(target) => route_stack(ui, tokens, target, params, live.text_entry, setter),
+        Leaf::ModTrigger(target) => {
+            if !routing_suppressed(ui) {
+                let routes = params.routes.all()[target].1.offered_routes(target);
+                mxm_modulation_params::ui::trigger_at_bottom(
+                    ui,
+                    tokens,
+                    rect,
+                    &modulate_key(target),
+                    TARGET_NAMES[target],
+                    &routes,
+                    setter,
+                );
+            }
+        }
+        Leaf::ModChip(target) => {
+            if !routing_suppressed(ui) {
+                let routes = params.routes.all()[target].1.offered_routes(target);
+                mxm_modulation_params::ui::chip(
+                    ui,
+                    tokens,
+                    &modulate_key(target),
+                    mxm_mono_00_dsp::routing::TARGET_PANEL_NAMES[target],
+                    TARGET_NAMES[target],
+                    &routes,
+                    setter,
+                );
+            }
+        }
     }
 }
 
@@ -867,7 +1028,7 @@ pub fn route_stack(
     debug_assert_eq!(index, target, "the target list is in declared order");
     let routes = group.offered_routes(target);
     let entry = text_entry.entry(TARGET_NAMES[target]).or_default();
-    mxm_modulation_params::ui::stack(
+    mxm_modulation_params::ui::active_stack(
         ui,
         tokens,
         TARGET_NAMES[target],

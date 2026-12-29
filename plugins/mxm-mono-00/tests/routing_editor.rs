@@ -106,16 +106,9 @@ fn target_rect(ctx: &egui::Context, section: Section) -> Rect {
         .1
 }
 
-/// The `‹ modulate ›` menu's accessible name: **the painted name**, then the resting option.
-///
-/// A row's slider and its removal announce the canonical name — *"Oscillator 2 pitch from LFO 1"*
-/// — while the menu's caption is what the card paints, which drops the prefix the card title
-/// already carries. Both are checked here, which is what keeps the two from drifting into one.
-fn menu_label(target: usize) -> String {
-    format!(
-        "{}: modulate",
-        mxm_mono_00_dsp::routing::TARGET_PANEL_NAMES[target]
-    )
+/// The tucked bare `+` trigger's accessible name: canonical target name.
+fn trigger_label(target: usize) -> String {
+    format!("Add modulation to {}", TARGET_NAMES[target])
 }
 
 /// A route row's slider, and the cross that removes it.
@@ -227,19 +220,19 @@ fn every_target_adds_and_removes_a_source_through_one_host_gesture() {
         harness.run_steps(3);
 
         let card = target_rect(&harness.ctx, section);
-        let label = menu_label(t);
+        let label = trigger_label(t);
         let node = harness
-            .get_all_by_role_and_label(egui::accesskit::Role::ComboBox, &label)
+            .get_all_by_role_and_label(egui::accesskit::Role::Button, &label)
             .find(|n| card.contains(n.rect().center()))
-            .unwrap_or_else(|| panic!("{}: no `modulate` menu on {section:?}", TARGET_NAMES[t]));
+            .unwrap_or_else(|| panic!("{}: no `+` trigger on {section:?}", TARGET_NAMES[t]));
         assert!(
-            node.rect().height() >= mxm_ui::space::MIN_TARGET,
-            "{}: menu smaller than the pointer floor",
+            node.rect().height() >= mxm_ui::control::MOD_TRIGGER_SIZE - 0.5,
+            "{}: trigger smaller than MOD_TRIGGER_SIZE",
             TARGET_NAMES[t]
         );
         assert!(
             card.contains_rect(node.rect()),
-            "{}: menu {:?} leaves its card {card:?}",
+            "{}: trigger {:?} leaves its card {card:?}",
             TARGET_NAMES[t],
             node.rect()
         );
@@ -247,13 +240,13 @@ fn every_target_adds_and_removes_a_source_through_one_host_gesture() {
         node.hover();
         harness.run_steps(2);
         let hovered = harness
-            .get_all_by_role_and_label(egui::accesskit::Role::ComboBox, &label)
+            .get_all_by_role_and_label(egui::accesskit::Role::Button, &label)
             .find(|n| card.contains(n.rect().center()))
             .unwrap();
         assert_eq!(
             hovered.rect(),
             resting,
-            "{}: hover moved the menu",
+            "{}: hover moved the trigger",
             TARGET_NAMES[t]
         );
         hovered.click();
@@ -430,7 +423,7 @@ fn removing_a_source_and_adding_it_back_restores_the_depth() {
     );
 
     harness
-        .get_by_role_and_label(egui::accesskit::Role::ComboBox, &menu_label(t))
+        .get_by_role_and_label(egui::accesskit::Role::Button, &trigger_label(t))
         .click();
     harness.run_steps(3);
     harness
@@ -476,15 +469,13 @@ fn an_unrouted_target_draws_a_menu_and_no_rows() {
     let t = target::LFO1_RATE;
     request_target(&harness.ctx, owner(t));
     harness.run_steps(3);
-    // **Two cards share a painted name** — both LFOs' rate inputs read `Rate`, because each is
-    // unambiguous inside its own card and that is the whole point of the painted form. So the menu
-    // is found inside the card that owns it rather than by name alone.
+    // Check that the `+` trigger is inside the card that owns this target and no rows are drawn.
     let card = target_rect(&harness.ctx, owner(t));
     assert!(
         harness
-            .query_all_by_role_and_label(egui::accesskit::Role::ComboBox, &menu_label(t))
+            .query_all_by_role_and_label(egui::accesskit::Role::Button, &trigger_label(t))
             .any(|n| card.contains(n.rect().center())),
-        "{} has no `modulate` menu on its card",
+        "{} has no `+` trigger on its card",
         TARGET_NAMES[t]
     );
     for s in 0..SOURCES {
@@ -656,14 +647,14 @@ fn no_card_chooses_a_destination_and_no_source_is_chosen_by_a_switch() {
                 );
             }
         }
-        // And every stack the card owns is there to choose a source with.
+        // And every target the card owns has its `+` trigger to choose a source with.
         let card = target_rect(&harness.ctx, section);
         for &t in section.targets() {
             assert!(
                 harness
-                    .get_all_by_role_and_label(egui::accesskit::Role::ComboBox, &menu_label(t))
+                    .get_all_by_role_and_label(egui::accesskit::Role::Button, &trigger_label(t))
                     .any(|n| card.contains(n.rect().center())),
-                "{}: no `modulate` menu on {section:?}",
+                "{}: no `+` trigger on {section:?}",
                 TARGET_NAMES[t]
             );
         }
@@ -732,11 +723,11 @@ fn navigation_has_no_patch_page_and_sample_hold_is_editable_on_synth() {
     // is LFO 1's saw on the S&H input.
     harness
         .get_all_by_role_and_label(
-            egui::accesskit::Role::ComboBox,
-            &menu_label(target::SH_INPUT),
+            egui::accesskit::Role::Button,
+            &trigger_label(target::SH_INPUT),
         )
         .find(|n| card.contains(n.rect().center()))
-        .expect("the S&H input's menu is on its card")
+        .expect("the S&H input's `+` trigger is on its card")
         .click();
     harness.run_steps(3);
     harness

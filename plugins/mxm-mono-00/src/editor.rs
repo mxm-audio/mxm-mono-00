@@ -44,7 +44,7 @@ use crate::telemetry::Telemetry;
 ///
 /// **Derived, not chosen**: the quarter-4K budget hugged around every page, which
 /// `tests::the_opening_size_is_the_budget_hugged` holds.
-const REFERENCE: (u32, u32) = (1813, 908);
+const REFERENCE: (u32, u32) = (1813, 880);
 
 /// The wider of one S&H card with the panel gutters and the vertical scrollbar, and the app bar at
 /// its last compact step. The bar decides it: `the_app_bar_holds_in_the_minimum_window` measures it.
